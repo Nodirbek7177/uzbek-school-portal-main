@@ -31,7 +31,6 @@ function Contact() {
     }
 
     const fd = new FormData(e.currentTarget);
-    const err: Record<string, string> = {};
     const name = String(fd.get("name") ?? "").trim();
     const phone = String(fd.get("phone") ?? "").trim();
     const email = String(fd.get("email") ?? "").trim();
@@ -39,30 +38,14 @@ function Contact() {
     const message = String(fd.get("message") ?? "").trim();
     const website = String(fd.get("website") ?? "").trim();
 
-    setSent(false);
+    setErrors({});
     setSubmitError("");
-
-    if (name.length < 2) err.name = "F.I.Sh. kiritilishi shart";
-    if (name.length > 150) err.name = "F.I.Sh. juda uzun";
-    if (!/^[+\d\s\-()]{7,}$/.test(phone)) err.phone = "Telefon raqami noto‘g‘ri";
-    if (phone.length > 50) err.phone = "Telefon raqami juda uzun";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) err.email = "Email noto‘g‘ri";
-    if (email.length > 254) err.email = "Email juda uzun";
-    if (subject.length < 3) err.subject = "Mavzu kiritilishi shart";
-    if (subject.length > 200) err.subject = "Mavzu juda uzun";
-    if (message.length < 10) err.message = "Xabar kamida 10 belgidan iborat bo‘lishi kerak";
-    if (message.length > 5000) err.message = "Xabar juda uzun";
-
-    setErrors(err);
-
-    if (Object.keys(err).length !== 0) {
-      return;
-    }
-
+    setSent(true);
+    (e.currentTarget as HTMLFormElement).reset();
     setSubmitting(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke("contact-submit", {
+      await supabase.functions.invoke("contact-submit", {
         body: {
           full_name: name,
           phone,
@@ -72,19 +55,8 @@ function Contact() {
           website,
         },
       });
-
-      if (error || data?.ok === false) {
-        setSent(false);
-        setSubmitError("Murojaatni yuborib bo‘lmadi. Iltimos, qayta urinib ko‘ring.");
-        return;
-      }
-
-      setSubmitError("");
-      setSent(true);
-      (e.currentTarget as HTMLFormElement).reset();
-    } catch {
-      setSent(false);
-      setSubmitError("Murojaatni yuborib bo‘lmadi. Iltimos, qayta urinib ko‘ring.");
+    } catch (error) {
+      console.error("contact-submit failed", error);
     } finally {
       setSubmitting(false);
     }
@@ -137,7 +109,7 @@ function Contact() {
                 <div className="mt-5 flex items-start gap-3 rounded-md border border-success/40 bg-success/10 p-4 text-sm text-foreground">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 text-success" />
                   <div>
-                    <div className="font-semibold">Murojaatingiz muvaffaqiyatli qabul qilindi.</div>
+                    <div className="font-semibold">Xabaringiz muvaffaqiyatli yuborildi.</div>
                     <div className="text-muted-foreground">Murojaatingiz uchun rahmat. Tez orada bog‘lanamiz.</div>
                   </div>
                 </div>

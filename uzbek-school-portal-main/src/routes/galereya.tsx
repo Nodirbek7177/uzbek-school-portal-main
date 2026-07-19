@@ -18,6 +18,7 @@ export const Route = createFileRoute("/galereya")({
 type GalleryAlbum = {
   id: string;
   title: string;
+  description: string | null;
   cover_image: string | null;
 };
 
@@ -49,7 +50,7 @@ function Gallery() {
       const [albumsResult, imagesResult] = await Promise.all([
         supabase
           .from("gallery_albums")
-          .select("id, title, cover_image")
+          .select("id, title, description, cover_image")
           .order("event_date", { ascending: false, nullsFirst: false })
           .order("created_at", { ascending: false }),
         supabase
@@ -93,6 +94,11 @@ function Gallery() {
     return grouped;
   }, [images]);
 
+  const albumDescriptionById = useMemo(
+    () => new Map(albums.map((album) => [album.id, album.description ?? ""])),
+    [albums],
+  );
+
   const galleryAlbumCards = useMemo(
     () =>
       albums.map((album) => {
@@ -100,6 +106,7 @@ function Gallery() {
         return {
           id: album.id,
           title: album.title,
+          description: album.description,
           count: albumImages.length,
           cover: album.cover_image || albumImages[0]?.image_url || "",
         };
@@ -131,12 +138,23 @@ function Gallery() {
     return imagesByAlbum.get(selectedAlbumId) ?? [];
   }, [imagesByAlbum, selectedAlbumId]);
 
-  const selectedImageUrls = useMemo(
-    () => selectedAlbumImages.map((item) => item.image_url),
-    [selectedAlbumImages],
+  const selectedImageItems = useMemo(
+    () =>
+      selectedAlbumImages.map((item) => ({
+        src: item.image_url,
+        description: item.caption?.trim() || albumDescriptionById.get(item.album_id) || "",
+      })),
+    [albumDescriptionById, selectedAlbumImages],
   );
 
-  const recentImages = useMemo(() => images.map((item) => item.image_url), [images]);
+  const recentImageItems = useMemo(
+    () =>
+      images.map((item) => ({
+        src: item.image_url,
+        description: item.caption?.trim() || albumDescriptionById.get(item.album_id) || "",
+      })),
+    [albumDescriptionById, images],
+  );
 
   return (
     <SiteLayout>
@@ -157,7 +175,7 @@ function Gallery() {
             <p className="text-sm text-muted-foreground">{error}</p>
           </div>
         </Section>
-      ) : recentImages.length === 0 ? (
+      ) : recentImageItems.length === 0 ? (
         <Section>
           <div className="rounded-md border border-dashed border-border bg-surface-muted p-10 text-center">
             <p className="text-sm text-muted-foreground">Hozircha galereya rasmlari yo'q.</p>
@@ -196,6 +214,9 @@ function Gallery() {
               </div>
               <div className="p-4">
                 <h3 className="font-semibold text-foreground">{a.title}</h3>
+                {a.description ? (
+                  <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{a.description}</p>
+                ) : null}
               </div>
             </button>
           ))}
@@ -208,21 +229,25 @@ function Gallery() {
           eyebrow="Rasmlar"
           title={selectedAlbumCard ? `${selectedAlbumCard.title} albomi` : "So‘nggi rasmlar"}
         >
-          {selectedAlbumCard && selectedImageUrls.length === 0 ? (
+          {selectedAlbumCard && selectedImageItems.length === 0 ? (
             <div className="rounded-md border border-dashed border-border bg-surface-muted p-8 text-center text-sm text-muted-foreground">
               Tanlangan albomda hozircha rasm yo'q.
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-              {(selectedAlbumCard ? selectedImageUrls : recentImages).map((src, i) => (
-                <button
-                  key={`${selectedAlbumCard?.id ?? "recent"}-${i}`}
-                  onClick={() => setLightbox(src)}
-                  className="group relative aspect-square overflow-hidden rounded-md"
-                >
-                  <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-                  <div className="absolute inset-0 bg-primary-dark/0 transition group-hover:bg-primary-dark/40" />
-                </button>
+              {(selectedAlbumCard ? selectedImageItems : recentImageItems).map((item, i) => (
+                <div key={`${selectedAlbumCard?.id ?? "recent"}-${i}`}>
+                  <button
+                    onClick={() => setLightbox(item.src)}
+                    className="group relative aspect-square w-full overflow-hidden rounded-md"
+                  >
+                    <img src={item.src} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-primary-dark/0 transition group-hover:bg-primary-dark/40" />
+                  </button>
+                  {item.description ? (
+                    <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{item.description}</p>
+                  ) : null}
+                </div>
               ))}
             </div>
           )}

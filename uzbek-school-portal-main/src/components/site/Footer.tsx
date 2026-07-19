@@ -21,8 +21,7 @@ export function Footer() {
             </div>
           </div>
           <p className="mt-4 text-sm leading-relaxed text-white/70">
-            {settings.organizationName} — sifatli ta’lim, zamonaviy bilim va yuksak
-            tarbiya maskani. Toshkent shahar hokimligi tasarrufida faoliyat yuritadi.
+            {settings.organizationName} — {t("footer.description")}
           </p>
           <div className="mt-5 flex items-center gap-2">
             {[

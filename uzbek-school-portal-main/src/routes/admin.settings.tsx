@@ -97,6 +97,7 @@ function AdminSettingsPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [hasSettingsRow, setHasSettingsRow] = useState(false);
   const [profileRole, setProfileRole] = useState<string | null>(null);
   const [form, setForm] = useState<SiteSettingsForm>(initialForm);
   const [error, setError] = useState("");
@@ -138,12 +139,14 @@ function AdminSettingsPage() {
       }
 
       if (!data) {
-        setError("Sozlamalar topilmadi.");
+        setForm(initialForm);
+        setHasSettingsRow(false);
         setLoading(false);
         return;
       }
 
       setForm(mapRowToForm(data as SiteSettingsRow));
+      setHasSettingsRow(true);
       setLoading(false);
     }
 
@@ -215,22 +218,34 @@ function AdminSettingsPage() {
       map_directions_url: toOptionalText(form.map_directions_url),
     };
 
-    const { data, error: updateError } = await supabase
-      .from("site_settings")
-      .update(payload)
-      .eq("id", 1)
-      .select(SITE_SETTINGS_SELECT)
-      .single();
+    const saveQuery = hasSettingsRow
+      ? supabase
+          .from("site_settings")
+          .update(payload)
+          .eq("id", 1)
+          .select(SITE_SETTINGS_SELECT)
+          .single()
+      : supabase
+          .from("site_settings")
+          .insert({ id: 1, ...payload })
+          .select(SITE_SETTINGS_SELECT)
+          .single();
+
+    const { data, error: updateError } = await saveQuery;
 
     setSaving(false);
 
     if (updateError) {
-      setError("Sozlamalarni saqlab bo'lmadi.");
+      const details = [updateError.message, updateError.details, updateError.hint]
+        .filter(Boolean)
+        .join(" | ");
+      setError(`Sozlamalarni saqlab bo'lmadi: ${details || "Unknown error"}`);
       return;
     }
 
     const updated = mapRowToForm(data as SiteSettingsRow);
     setForm(updated);
+    setHasSettingsRow(true);
     setSuccess("Sozlamalar muvaffaqiyatli saqlandi.");
   };
 

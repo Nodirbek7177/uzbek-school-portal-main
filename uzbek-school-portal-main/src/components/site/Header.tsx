@@ -15,6 +15,7 @@ import { useSiteSettings } from "@/hooks/use-site-settings";
 import { SchoolLogo } from "./Logo";
 import { useAccessibility } from "./AccessibilityProvider";
 import { useLanguage } from "@/lib/language";
+import { getUzDateParts } from "@/lib/date-format";
 
 const NAV = [
   { to: "/", labelKey: "nav.home" },
@@ -30,10 +31,11 @@ const NAV = [
   { to: "/boglanish", labelKey: "nav.contact" },
 ] as const;
 
-const MONTHS_UZ = ["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"];
 function formatDate() {
   const d = new Date();
-  return `${d.getDate().toString().padStart(2, "0")}-${MONTHS_UZ[d.getMonth()]}, ${d.getFullYear()}`;
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const parts = getUzDateParts(iso);
+  return `${parts.day.padStart(2, "0")} ${parts.monthName}, ${parts.year}`;
 }
 
 
@@ -131,7 +133,7 @@ export function Header() {
       </div>
 
       {/* Nav */}
-      <nav className="hidden border-b border-border bg-surface-muted lg:block" aria-label="Asosiy menyu">
+      <nav className="hidden border-b border-border bg-surface-muted lg:block" aria-label={t("header.mainNav")}>
         <div className="container-page flex items-center">
           <ul className="flex flex-wrap items-stretch">
             {NAV.map((item) => {
@@ -160,7 +162,7 @@ export function Header() {
 
       {/* Mobile menu */}
       {open && (
-        <nav className="border-b border-border bg-background lg:hidden" aria-label="Mobil menyu">
+        <nav className="border-b border-border bg-background lg:hidden" aria-label={t("header.mobileNav")}>
           <ul className="container-page flex flex-col py-2">
             {NAV.map((item) => {
               const active = pathname === item.to;

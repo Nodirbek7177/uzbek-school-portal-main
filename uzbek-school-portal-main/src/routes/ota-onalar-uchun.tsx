@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { UserCheck, ClipboardList, FileText, Users, HelpCircle, Shirt, ShieldCheck, MessageSquare, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { UserCheck, ClipboardList, FileText, Users, HelpCircle, Shirt, ShieldCheck, MessageSquare, ChevronDown, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { SiteLayout, PageHeader } from "@/components/site/SiteLayout";
 import { Section } from "@/components/site/Section";
+import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/ota-onalar-uchun")({
   head: () => ({
@@ -14,14 +15,40 @@ export const Route = createFileRoute("/ota-onalar-uchun")({
   component: Parents,
 });
 
-const items = [
-  { icon: UserCheck, title: "Ota-onalar uchun qo‘llanma", text: "Ta’lim jarayonida ota-ona sifatida siz bilishingiz kerak bo‘lgan ma’lumotlar." },
-  { icon: ClipboardList, title: "Qabul tartibi", text: "1-sinfga qabul jarayoni va bosqichlari haqida to‘liq ma’lumot." },
-  { icon: FileText, title: "Kerakli hujjatlar", text: "Qabul uchun taqdim etilishi zarur bo‘lgan hujjatlar ro‘yxati." },
-  { icon: Users, title: "Ota-onalar yig‘ilishi", text: "Yig‘ilishlar jadvali va kun tartibi." },
-  { icon: Shirt, title: "Maktab formasi", text: "Rasmiy maktab formasi talablari va tavsiyalar." },
-  { icon: ShieldCheck, title: "Bolalar xavfsizligi", text: "Bola xavfsizligi bo‘yicha maslahatlar va qoidalar." },
-];
+type ParentPageItem = {
+  id: string;
+  title: string;
+  text: string;
+  icon_name: string;
+  file_url: string | null;
+  file_name: string | null;
+  sort_order: number;
+};
+
+function normalizeParentTitle(value: string | null | undefined) {
+  return (value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc`]/g, "'");
+}
+
+const defaultItems = [
+  { title: "Ota-onalar uchun qo‘llanma", text: "Ta’lim jarayonida ota-ona sifatida siz bilishingiz kerak bo‘lgan ma’lumotlar.", icon_name: "UserCheck" },
+  { title: "Qabul tartibi", text: "1-sinfga qabul jarayoni va bosqichlari haqida to‘liq ma’lumot.", icon_name: "ClipboardList" },
+  { title: "Kerakli hujjatlar", text: "Qabul uchun taqdim etilishi zarur bo‘lgan hujjatlar ro‘yxati.", icon_name: "FileText" },
+  { title: "Ota-onalar yig‘ilishi", text: "Yig‘ilishlar jadvali va kun tartibi.", icon_name: "Users" },
+  { title: "Maktab formasi", text: "Rasmiy maktab formasi talablari va tavsiyalar.", icon_name: "Shirt" },
+  { title: "Bolalar xavfsizligi", text: "Bola xavfsizligi bo‘yicha maslahatlar va qoidalar.", icon_name: "ShieldCheck" },
+] as const;
+
+const ICONS: Record<string, LucideIcon> = {
+  UserCheck,
+  ClipboardList,
+  FileText,
+  Users,
+  Shirt,
+  ShieldCheck,
+};
 
 const FAQ = [
   { q: "1-sinfga qanday hujjatlar topshirish kerak?", a: "Bolaning tug‘ilganlik guvohnomasi nusxasi, tibbiy karta, 3x4 rasmlar (4 dona) va ota-onaning shaxsiy hujjati nusxasi." },
@@ -32,6 +59,58 @@ const FAQ = [
 
 function Parents() {
   const [open, setOpen] = useState<number | null>(0);
+  const [items, setItems] = useState<ParentPageItem[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadItems() {
+      const { data, error } = await supabase
+        .from("parents_page_content")
+        .select("id, title, text, icon_name, file_url, file_name, sort_order")
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
+      if (!mounted || error) {
+        return;
+      }
+
+      if ((data ?? []).length > 0) {
+        const rows = (data ?? []) as ParentPageItem[];
+        const byKey = new Map<string, ParentPageItem>();
+        for (const row of rows) {
+          const key = normalizeParentTitle(row.title);
+          if (!byKey.has(key)) {
+            byKey.set(key, row);
+          }
+        }
+
+        const merged = defaultItems
+          .map((item) => byKey.get(normalizeParentTitle(item.title)))
+          .filter((row): row is ParentPageItem => Boolean(row));
+
+        setItems(merged.length > 0 ? merged : rows);
+        return;
+      }
+
+      setItems(
+        defaultItems.map((item, index) => ({
+          id: `default-${index}`,
+          ...item,
+          file_url: null,
+          file_name: null,
+          sort_order: index,
+        })),
+      );
+    }
+
+    void loadItems();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   return (
     <SiteLayout>
       <PageHeader
@@ -41,15 +120,34 @@ function Parents() {
       />
       <Section>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="rounded-md border border-border bg-background p-5 shadow-card">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-md bg-primary/10 text-primary">
-                <Icon className="h-5 w-5" />
-              </div>
-              <h3 className="mt-4 font-semibold text-foreground">{title}</h3>
-              <p className="mt-1.5 text-sm text-muted-foreground">{text}</p>
-            </div>
-          ))}
+          {items.map((item) => {
+            const Icon = ICONS[item.icon_name] ?? UserCheck;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (!item.file_url) {
+                    return;
+                  }
+                  window.open(item.file_url, "_blank", "noopener,noreferrer");
+                }}
+                className="rounded-md border border-border bg-background p-5 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-elevated disabled:cursor-not-allowed disabled:opacity-70"
+                disabled={!item.file_url}
+              >
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-md bg-primary/10 text-primary">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 font-semibold text-foreground">{item.title}</h3>
+                <p className="mt-1.5 text-sm text-muted-foreground">{item.text}</p>
+                {item.file_url ? (
+                  <p className="mt-3 text-xs font-medium text-primary">{item.file_name ?? "Hujjat mavjud"}</p>
+                ) : (
+                  <p className="mt-3 text-xs font-medium text-muted-foreground">Hujjat hali yuklanmagan.</p>
+                )}
+              </button>
+            );
+          })}
           <Link
             to="/virtual-qabulxona"
             className="group flex flex-col justify-between rounded-md border border-primary bg-primary p-5 text-primary-foreground shadow-card transition hover:bg-primary-dark"
